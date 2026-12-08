@@ -1,0 +1,58 @@
+{
+  "title": "滴契工坊·水钟喷嘴测项精简",
+  "subtitle": "为滴漏水钟的喷嘴台架保留能解释十二分钟滴漏误差的测项。",
+  "team": "滴契工坊试验组 · 5 人，为科技馆维护可拆换的滴漏水钟",
+  "workflow": "检修期每只喷嘴在台架上按固定水量走一轮，技师要录入六项快测指标，再等标准 12 分钟走时试验。下一轮喷嘴验收前，组长决定哪些快测还需保留。",
+  "pain_points": [
+    "重复量杯读数与称重换算几乎记录同一件事，却占两个台架操作。",
+    "水温通常很稳定，逐批记录成本明显但对走时误差的解释力未核对。",
+    "测项由习惯删减，另一班次喷嘴走时预测变差也没有留出对照。"
+  ],
+  "upstream": "台架记录滴速、第二人量杯复测、喷嘴沉积量、启动等待、温度与背光读数，最终附标准 12 分钟试验慢快误差。",
+  "downstream": "检修组使用台架采集提案调整下一测次。留出误差超出护栏时延续完整采集。",
+  "labels": {"datasets":"台架记录","runs":"测项筛选单","results":"测项贡献清单","handoff":"采集交接","input":"台架 CSV","action":"水钟喷嘴测项评估"},
+  "algorithm": "近邻互信息筛选、Spearman 冗余剔除与留出对照",
+  "method": "仅用训练批按固定排序和随机种子估计训练特征与走时误差的近邻互信息，以绝对 Spearman 秩相关去掉冗余候选。保留最多四项，训练互信息低于 0.06 nats 的字段不进候选。对比完整与保留特征的标准化加权 7 近邻回归留出 MAE；保留集增量超过 max(完整集 MAE×10%, 0.5 秒) 时维持完整采集。分析输出为工位提案，保留正式走时验收。",
+  "seed_name": "滴契_喷嘴台架走时_2026-11-25.csv",
+  "scenario": [
+    "08:40 班长导出滴契_喷嘴台架走时_2026-11-25.csv。",
+    "08:55 分析员核对 180 个训练和 48 个下一班次留出喷嘴样本。",
+    "09:10 设置 0.92 重复测项阈值并提交测项筛选。",
+    "09:17 核对滴速与复测差别及所保留指标的留出误差。",
+    "09:27 点查温度和量杯复测的决策，读取下一轮采集提案。",
+    "09:35 复核员签发提案，计时员仍按标准 12 分钟实测走时。"
+  ],
+  "columns": [
+    {"key":"sample_id","label":"喷嘴试次","type":"text"},
+    {"key":"split","label":"样本用途","type":"text","choices":["训练","留出"]},
+    {"key":"test_batch","label":"台架测次","type":"text"},
+    {"key":"drips","label":"称重换算滴速（滴/min）","type":"number","min":1,"max":150},
+    {"key":"repeat_drips","label":"量杯复测滴速（滴/min）","type":"number","min":1,"max":150},
+    {"key":"deposit","label":"拆洗沉积（mg）","type":"number","min":0,"max":50},
+    {"key":"start_delay","label":"出水启动等待（s）","type":"number","min":0,"max":60},
+    {"key":"water_temp","label":"台架水温（°C）","type":"number","min":5,"max":45},
+    {"key":"backlight","label":"背光仪器读数","type":"number","min":0,"max":1023},
+    {"key":"clock_error","label":"标准 12 分钟走时误差（s）","type":"number","min":-180,"max":180}
+  ],
+  "parameter": {"key":"redundancy_cutoff","label":"重复测项秩相关阈值","default":0.92,"min":0.55,"max":0.99,"step":0.01,"description":"候选项与已经保留的测项绝对秩相关达到阈值时，移除候选并记录对应保留字段。"},
+  "result_columns": [
+    {"key":"sample_id","label":"测项代码"},
+    {"key":"field","label":"CSV 字段"},
+    {"key":"label","label":"测项"},
+    {"key":"mi_nats","label":"训练互信息（nats）"},
+    {"key":"overlap_field","label":"对应保留字段"},
+    {"key":"rank_correlation","label":"绝对秩相关"},
+    {"key":"seconds","label":"单次采集工时（s）"},
+    {"key":"decision","label":"筛选结论"}
+  ],
+  "chart": {"key":"mi_nats","label":"测项估计互信息（nats）"},
+  "verification": {
+    "path":"/api/domain/nozzle-collection-plan/{run_id}",
+    "assertions":[
+      {"sample_id":"DQ-DRIPS","key":"decision","value":"保留采集"},
+      {"sample_id":"DQ-REPEAT","key":"decision","value":"重复测项"},
+      {"sample_id":"DQ-REPEAT","key":"overlap_field","value":"drips"},
+      {"sample_id":"DQ-TEMP","key":"decision","value":"低信息"}
+    ]
+  }
+}
